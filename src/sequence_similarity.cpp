@@ -1,5 +1,9 @@
 #include "sequence_similarity.hpp"
 #include <algorithm>
+#include <unordered_set>
+#include <functional>
+#include <stdexcept>
+#include <utility>
 
 std::size_t calculateLcsLength(
     const NormalizedTokenSequence &first,
@@ -161,4 +165,122 @@ double calculateEditSimilarity(
     return 1.0 -
            static_cast<double>(distance) /
                static_cast<double>(maximumLength);
+}
+
+namespace
+{
+    // Calculate a hash value for an entire K-gram.
+    struct KGramHash
+    {
+        std::size_t operator()(
+            const NormalizedTokenSequence &gram) const
+        {
+            std::size_t seed = 0;
+
+            for (const NormalizedToken &token : gram)
+            {
+                // Include the token type in the hash.
+                seed = seed * 31 +
+                       static_cast<std::size_t>(token.type);
+
+                // Include the token lexeme in the hash.
+                seed = seed * 31 +
+                       std::hash<std::string>{}(token.lexeme);
+            }
+
+            return seed;
+        }
+    };
+
+    using KGramSet =
+        std::unordered_set<
+            NormalizedTokenSequence,
+            KGramHash>;
+
+    // Generate all unique contiguous K-grams.
+    KGramSet generateKGrams(
+        const NormalizedTokenSequence &tokens,
+        std::size_t k)
+    {
+        KGramSet grams;
+
+        if (k == 0 || k > tokens.size())
+        {
+            return grams;
+        }
+
+        // Move the window across the token sequence.
+        for (std::size_t start = 0;
+             start <= tokens.size() - k;
+             ++start)
+        {
+            NormalizedTokenSequence gram;
+
+            gram.reserve(k);
+
+            // Collect exactly k contiguous tokens.
+            for (std::size_t offset = 0;
+                 offset < k;
+                 ++offset)
+            {
+                gram.push_back(tokens[start + offset]);
+            }
+
+            // Duplicate K-grams are automatically ignored.
+            grams.insert(std::move(gram));
+        }
+
+        return grams;
+    }
+}
+
+double calculateJaccardSimilarity(
+    const NormalizedTokenSequence &first,
+    const NormalizedTokenSequence &second,
+    std::size_t k)
+{
+    // A K-gram must contain at least one token.
+    if (k == 0)
+    {
+        throw std::invalid_argument(
+            "K-gram size must be greater than zero");
+    }
+
+    // Follow the existing empty-sequence convention.
+    if (first.empty() && second.empty())
+    {
+        return 1.0;
+    }
+
+    // Insufficient tokens provide no usable K-gram evidence.
+    if (first.size() < k || second.size() < k)
+    {
+        return 0.0;
+    }
+
+    const KGramSet firstGrams =
+        generateKGrams(first, k);
+
+    const KGramSet secondGrams =
+        generateKGrams(second, k);
+
+    std::size_t intersectionCount = 0;
+
+    // Count the K-grams present in both sets.
+    for (const NormalizedTokenSequence &gram : firstGrams)
+    {
+        if (secondGrams.find(gram) != secondGrams.end())
+        {
+            ++intersectionCount;
+        }
+    }
+
+    // Count all distinct K-grams across both sets.
+    const std::size_t unionCount =
+        firstGrams.size() +
+        secondGrams.size() -
+        intersectionCount;
+
+    return static_cast<double>(intersectionCount) /
+           static_cast<double>(unionCount);
 }

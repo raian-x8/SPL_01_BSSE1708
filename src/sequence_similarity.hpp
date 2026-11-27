@@ -18,3 +18,8 @@ std::size_t calculateEditDistance(
 double calculateEditSimilarity(
     const NormalizedTokenSequence &first,
     const NormalizedTokenSequence &second);
+
+double calculateJaccardSimilarity(
+    const NormalizedTokenSequence &first,
+    const NormalizedTokenSequence &second,
+    std::size_t k);
