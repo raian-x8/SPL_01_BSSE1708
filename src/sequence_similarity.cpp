@@ -74,3 +74,91 @@ double calculateLcsSimilarity(
     return (2.0 * static_cast<double>(lcsLength)) /
            totalLength;
 }
+
+std::size_t calculateEditDistance(
+    const NormalizedTokenSequence &first,
+    const NormalizedTokenSequence &second)
+{
+    // Handle empty sequences.
+    if (first.empty())
+    {
+        return second.size();
+    }
+
+    if (second.empty())
+    {
+        return first.size();
+    }
+
+    // Keep the shorter sequence as the DP columns.
+    if (first.size() < second.size())
+    {
+        return calculateEditDistance(second, first);
+    }
+
+    const std::size_t m = first.size();
+    const std::size_t n = second.size();
+
+    // Allocate two DP rows.
+    std::vector<std::size_t> previous(n + 1, 0);
+    std::vector<std::size_t> current(n + 1, 0);
+
+    // Initialize the first row with insertion costs.
+    for (std::size_t j = 0; j <= n; ++j)
+    {
+        previous[j] = j;
+    }
+
+    for (std::size_t i = 1; i <= m; ++i)
+    {
+        // Cost of deleting all tokens in the current prefix.
+        current[0] = i;
+
+        for (std::size_t j = 1; j <= n; ++j)
+        {
+            if (first[i - 1] == second[j - 1])
+            {
+                current[j] = previous[j - 1];
+            }
+            else
+            {
+                const std::size_t deletion =
+                    previous[j];
+
+                const std::size_t insertion =
+                    current[j - 1];
+
+                const std::size_t substitution =
+                    previous[j - 1];
+
+                current[j] = 1 + std::min(
+                                     {deletion, insertion, substitution});
+            }
+        }
+
+        previous.swap(current);
+    }
+
+    return previous[n];
+}
+
+double calculateEditSimilarity(
+    const NormalizedTokenSequence &first,
+    const NormalizedTokenSequence &second)
+{
+    // Two empty sequences are treated as identical.
+    if (first.empty() && second.empty())
+    {
+        return 1.0;
+    }
+
+    const std::size_t distance =
+        calculateEditDistance(first, second);
+
+    const std::size_t maximumLength =
+        std::max(first.size(), second.size());
+
+    return 1.0 -
+           static_cast<double>(distance) /
+               static_cast<double>(maximumLength);
+}
