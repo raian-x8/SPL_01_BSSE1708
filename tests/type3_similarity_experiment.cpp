@@ -11,6 +11,7 @@
 #include "../src/type2_clone.hpp"
 #include "../src/token_normalization.hpp"
 #include "../src/sequence_similarity.hpp"
+#include "type3_experiment_check.hpp"
 
 struct ExperimentCase
 {
@@ -466,6 +467,73 @@ bool runExperimentCase(
 
         const double editSimilarity =
             calculateEditSimilarity(first, second);
+
+        // Cross-check the production matcher using the
+        // normalization selected for configurations V1 and V2.
+        if (mode == NormalizationMode::IdentifierPlaceholder)
+        {
+            const double jaccard3 =
+                calculateJaccardSimilarity(first, second, 3);
+
+            const double jaccard4 =
+                calculateJaccardSimilarity(first, second, 4);
+
+            const bool eligible =
+                earlierKind == "Neither" &&
+                first.size() >= 20 &&
+                second.size() >= 20;
+
+            // Frozen experimental decision rules.
+            const bool expectedV1 =
+                eligible &&
+                lcsSimilarity >= 0.80 &&
+                jaccard3 >= 0.60;
+
+            const bool expectedV2 =
+                eligible &&
+                lcsSimilarity >= 0.80 &&
+                jaccard4 >= 0.55;
+
+            Type3Config configV1;
+
+            configV1.kGramSize = 3;
+            configV1.minimumJaccardSimilarity = 0.60;
+
+            const Type3Config configV2;
+
+            const bool v1Correct =
+                verifyProductionType3(
+                    experiment.id,
+                    "V1",
+                    firstTokens,
+                    firstRegion,
+                    secondTokens,
+                    secondRegion,
+                    expectedV1,
+                    lcsSimilarity,
+                    editSimilarity,
+                    jaccard3,
+                    configV1);
+
+            const bool v2Correct =
+                verifyProductionType3(
+                    experiment.id,
+                    "V2",
+                    firstTokens,
+                    firstRegion,
+                    secondTokens,
+                    secondRegion,
+                    expectedV2,
+                    lcsSimilarity,
+                    editSimilarity,
+                    jaccard4,
+                    configV2);
+
+            if (!v1Correct || !v2Correct)
+            {
+                return false;
+            }
+        }
 
         // Stage 6: Write the experimental CSV row.
         std::cout << experiment.id << ','

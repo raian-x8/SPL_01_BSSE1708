@@ -11,6 +11,7 @@
 #include "../src/type2_clone.hpp"
 #include "../src/token_normalization.hpp"
 #include "../src/sequence_similarity.hpp"
+#include "type3_experiment_check.hpp"
 
 // Frozen experimental configurations.
 constexpr std::size_t MINIMUM_TOKENS = 20;
@@ -705,6 +706,49 @@ bool runEvaluationCase(
             lcs,
             jaccard4,
             V2_JACCARD);
+
+    // Compare the frozen experimental decisions
+    // against the actual production matcher.
+    Type3Config configV1;
+
+    configV1.kGramSize = V1_K;
+    configV1.minimumJaccardSimilarity = V1_JACCARD;
+
+    // Production defaults represent configuration V2.
+    const Type3Config configV2;
+
+    const bool v1Correct =
+        verifyProductionType3(
+            evaluation.id,
+            "V1",
+            firstTokens,
+            firstRegion,
+            secondTokens,
+            secondRegion,
+            decisionV1 == "Candidate",
+            lcs,
+            edit,
+            jaccard3,
+            configV1);
+
+    const bool v2Correct =
+        verifyProductionType3(
+            evaluation.id,
+            "V2",
+            firstTokens,
+            firstRegion,
+            secondTokens,
+            secondRegion,
+            decisionV2 == "Candidate",
+            lcs,
+            edit,
+            jaccard4,
+            configV2);
+
+    if (!v1Correct || !v2Correct)
+    {
+        return false;
+    }
 
     std::cout << evaluation.id << ','
               << evaluation.family << ','
