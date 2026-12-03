@@ -1,0 +1,5 @@
+case_id,reference_file,reference_function,modified_file,modified_function,transformation,expected_class
+T3-P01,student01/assignment1.cpp,boundedFactorial,student03/assignment1.cpp,boundedFactorial,insertion,Type-3-only
+T3-P02,student04/assignment2.cpp,sortSmallValues,student06/assignment2.cpp,sortSmallValues,deletion,Type-3-only
+T3-P03,student03/assignment3.cpp,isPrimeNumber,student07/assignment3.cpp,isPrimeNumber,substitution,Type-3-only
+T3-P04,student03/assignment3.cpp,addComplexValues,student07/assignment3.cpp,addComplexValues,mixed,Type-3-only
