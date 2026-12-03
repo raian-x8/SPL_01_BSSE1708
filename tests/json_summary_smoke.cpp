@@ -39,8 +39,12 @@ int main()
         "  \"clone_detection\": {\n"
         "    \"type1_candidate_pairs\": 10,\n"
         "    \"type2_only_candidate_pairs\": 10,\n"
-        "    \"total_candidate_pairs\": 20\n"
-        "  }\n"
+        "    \"type3_only_candidate_pairs\": 0,\n"
+        "    \"total_candidate_pairs\": 20,\n"
+        "    \"type3_analysis_performed\": false,\n"
+        "    \"type3_configuration\": null\n"
+        "  },\n"
+        "  \"students_requiring_human_review\": 0\n"
         "}";
 
     const bool summaryPassed =
