@@ -304,6 +304,7 @@ All findings must be interpreted by an instructor.
 ## Technical Documentation
 
 - [Phase 6 - Type-3 Detection and Evaluation](docs/phase6-type3.md)
+- [Phase 6 - Full Type-3 Technical Learning Manual (PDF)](docs/learning-notes/CloneScope_Phase6_Type3_Full_Technical_Learning_Manual.pdf)
 - [Phase 2 - Function and Block Representation](docs/phase2-function-block.md)
 
 Earlier technical learning manuals, architecture descriptions,
