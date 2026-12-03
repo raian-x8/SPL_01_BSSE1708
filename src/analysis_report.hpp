@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <cstddef>
@@ -6,13 +7,16 @@
 #include <vector>
 #include <map>
 #include <set>
+#include <optional>
 
 #include "clone_summary.hpp"
 #include "source_statistics.hpp"
+#include "type3_clone.hpp"
 
-// Each student receives at most one historical analysis for each style metric.
-// A false evaluation flag means insufficient, ambiguous, or unstable history;
-// it must not be interpreted as a clean result.
+// Each student receives at most one historical analysis
+// for each style metric.
+// A false evaluation flag means insufficient, ambiguous,
+// or unstable history, not necessarily a clean result.
 struct StudentStyleFinding
 {
     std::string studentId;
@@ -22,16 +26,28 @@ struct StudentStyleFinding
     bool commentingDeviation = false;
 };
 
-// Gather the results that the analyzer has already computed; reports should
-// never run their own clone or stylometry detection a second time.
+// Gather results already computed by the analyzer.
+// Reports must not repeat clone or stylometric detection.
 struct AnalysisReport
 {
     std::size_t studentFolderCount = 0;
     std::size_t comparedFilePairs = 0;
+
     AggregateStatistics aggregate;
+
     std::vector<CloneSummaryEntry> cloneCandidates;
+
     std::vector<StudentStyleFinding> studentFindings;
+
+    // Present when Type-3 analysis has been performed.
+    // Store the actual configuration used by the analyzer.
+    std::optional<Type3Config> type3Config =
+        std::nullopt;
 };
+
+// Shared readable normalization-mode name.
+std::string type3NormalizationLabel(
+    NormalizationMode mode);
 
 // Shared collection of student-wise human-review reasons.
 using HumanReviewIndicators =
