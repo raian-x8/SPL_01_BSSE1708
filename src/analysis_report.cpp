@@ -3,6 +3,26 @@
 #include <filesystem>
 #include <map>
 #include <set>
+#include <iomanip>
+#include <sstream>
+
+std::string type3NormalizationLabel(
+    NormalizationMode mode)
+{
+    switch (mode)
+    {
+    case NormalizationMode::Raw:
+        return "Raw";
+
+    case NormalizationMode::IdentifierPlaceholder:
+        return "Identifier Placeholder";
+
+    case NormalizationMode::CanonicalIdentifier:
+        return "Canonical Identifier";
+    }
+
+    return "Unknown";
+}
 
 namespace
 {
@@ -39,6 +59,53 @@ namespace
             first = false;
         }
     }
+
+    void printType3Configuration(
+        std::ostream &output,
+        const std::optional<Type3Config> &configuration)
+    {
+        output << "\nType-3 detection configuration:\n";
+
+        if (!configuration.has_value())
+        {
+            output << "  Type-3 analysis not performed.\n";
+            return;
+        }
+
+        const Type3Config &config = *configuration;
+
+        std::ostringstream details;
+
+        details << "  Normalization: "
+                << type3NormalizationLabel(
+                       config.normalizationMode)
+                << '\n';
+
+        details << "  Minimum body tokens: "
+                << config.minimumBodyTokens
+                << '\n';
+
+        details << "  K-gram size: "
+                << config.kGramSize
+                << '\n';
+
+        details << std::setprecision(6);
+
+        details << "  LCS threshold: "
+                << config.minimumLcsSimilarity * 100.0
+                << "%\n";
+
+        details << "  Jaccard threshold: "
+                << config.minimumJaccardSimilarity * 100.0
+                << "%\n";
+
+        details << "  Acceptance rule: LCS AND Jaccard\n";
+
+        details << "  Edit similarity: Supporting evidence only\n";
+
+        output << details.str();
+    }
+
 }
 
 void printCombinedAnalysisReport(
@@ -47,24 +114,45 @@ void printCombinedAnalysisReport(
 {
     std::set<std::string> type1Students;
     std::set<std::string> type2Students;
+    std::set<std::string> type3Students;
 
     const HumanReviewIndicators reviewReasons =
         collectHumanReviewIndicators(report);
 
-    for (const CloneSummaryEntry &candidate : report.cloneCandidates)
+    for (const CloneSummaryEntry &candidate :
+         report.cloneCandidates)
     {
-        const std::string first = studentFromPath(candidate.firstPath);
-        const std::string second = studentFromPath(candidate.secondPath);
-        std::set<std::string> &participants =
-            candidate.kind == CloneCandidateKind::Type1
-                ? type1Students
-                : type2Students;
+        const std::string first =
+            studentFromPath(candidate.firstPath);
+
+        const std::string second =
+            studentFromPath(candidate.secondPath);
+
+        std::set<std::string> *participants = nullptr;
+
+        switch (candidate.kind)
+        {
+        case CloneCandidateKind::Type1:
+            participants = &type1Students;
+            break;
+
+        case CloneCandidateKind::Type2Only:
+            participants = &type2Students;
+            break;
+
+        case CloneCandidateKind::Type3Only:
+            participants = &type3Students;
+            break;
+
+        default:
+            continue;
+        }
 
         for (const std::string &student : {first, second})
         {
             if (!student.empty())
             {
-                participants.insert(student);
+                participants->insert(student);
             }
         }
     }
@@ -134,16 +222,26 @@ void printCombinedAnalysisReport(
            << report.aggregate.type1CandidateCount << '\n'
            << "Type-2-only body candidates: "
            << report.aggregate.type2OnlyCandidateCount << '\n'
+           << "Type-3-only body candidates: "
+           << report.aggregate.type3OnlyCandidateCount << '\n'
            << "Total body-level candidates: "
            << report.aggregate.type1CandidateCount +
-                  report.aggregate.type2OnlyCandidateCount
+                  report.aggregate.type2OnlyCandidateCount +
+                  report.aggregate.type3OnlyCandidateCount
            << '\n';
 
     output << "Students involved in Type-1 candidates: ";
     printStudentList(output, type1Students);
+
     output << "\nStudents involved in Type-2-only candidates: ";
     printStudentList(output, type2Students);
+
+    output << "\nStudents involved in Type-3-only candidates: ";
+    printStudentList(output, type3Students);
+
     output << '\n';
+
+    printType3Configuration(output, report.type3Config);
 
     // Print all genuine reported pairs, not inferred all-to-all clone groups.
     // Each pair includes both assignment paths and their source line ranges.
@@ -204,10 +302,16 @@ HumanReviewIndicators collectHumanReviewIndicators(
 
     for (const CloneSummaryEntry &candidate : report.cloneCandidates)
     {
+        const std::string category =
+            cloneCandidateKindLabel(candidate.kind);
+
+        if (category == "Unknown")
+        {
+            continue;
+        }
+
         const std::string reason =
-            candidate.kind == CloneCandidateKind::Type1
-                ? "Type-1 body-level candidate"
-                : "Type-2-only body-level candidate";
+            category + " body-level candidate";
 
         const std::string firstStudent =
             studentFromPath(candidate.firstPath);

@@ -25,6 +25,8 @@
 
 #include "type2_report.hpp"
 
+#include "type3_clone.hpp"
+
 #include "clone_summary.hpp"
 
 #include "analysis_report.hpp"
@@ -455,6 +457,16 @@ int runCloneScope()
         std::size_t filePairCount = 0;
         std::vector<CloneSummaryEntry> candidateDetails;
 
+        // Use the experimentally selected production
+        // configuration for all Type-3 comparisons.
+        const Type3Config type3Config{};
+
+        if (!isValidType3Config(type3Config))
+        {
+            cerr << "Error: Invalid Type-3 detection configuration.\n";
+            return 1;
+        }
+
         for (std::size_t i = 0; i < analyzedFiles.size(); ++i)
         {
             for (std::size_t j = i + 1; j < analyzedFiles.size(); ++j)
@@ -551,6 +563,46 @@ int runCloneScope()
                     }
                 }
 
+                // Detect Type-3-only function-body candidates.
+                const std::vector<Type3BodyMatch> type3Matches =
+                    findType3BodyMatches(
+                        first.tokens,
+                        first.functionRegions,
+                        second.tokens,
+                        second.functionRegions,
+                        type3Config);
+
+                cout << "Type-3-only body candidates: "
+                     << type3Matches.size()
+                     << '\n';
+
+                for (const Type3BodyMatch &match : type3Matches)
+                {
+                    const Type3SimilarityEvidence evidence{
+                        match.firstTokenCount,
+                        match.secondTokenCount,
+                        match.lcsSimilarity,
+                        match.editSimilarity,
+                        match.jaccardSimilarity};
+
+                    if (!appendCloneSummaryEntry(
+                            candidateDetails,
+                            CloneCandidateKind::Type3Only,
+                            firstRelativePath,
+                            first.tokens,
+                            match.firstRegion,
+                            secondRelativePath,
+                            second.tokens,
+                            match.secondRegion,
+                            evidence))
+                    {
+                        cerr << "Error: Invalid Type-3 summary evidence.\n";
+                        return 1;
+                    }
+
+                    ++aggregate.type3OnlyCandidateCount;
+                }
+
                 ++filePairCount;
             }
         }
@@ -567,6 +619,9 @@ int runCloneScope()
         cout << "Total Type-2-only body candidates: "
              << aggregate.type2OnlyCandidateCount << '\n';
 
+        cout << "Total Type-3-only body candidates: "
+             << aggregate.type3OnlyCandidateCount << '\n';
+
         // Consolidate already computed evidence for human-readable reporting.
         AnalysisReport report;
         report.studentFolderCount = studentFileIndices.size();
@@ -574,6 +629,7 @@ int runCloneScope()
         report.aggregate = aggregate;
         report.cloneCandidates = candidateDetails;
         report.studentFindings = studentFindings;
+        report.type3Config = type3Config;
 
         printCombinedAnalysisReport(cout, report);
 

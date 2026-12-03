@@ -23,13 +23,18 @@ int main()
 
     const std::string header =
         "student_id,naming_evaluated,naming_deviation,naming_status,"
-        "commenting_evaluated,commenting_deviation,commenting_status\n";
+        "commenting_evaluated,commenting_deviation,commenting_status,"
+        "type1_involved,type2_only_involved,type3_only_involved,"
+        "human_review_required,review_reasons\n";
 
     const std::string expected =
         header +
-        "student01,true,true,deviation,true,false,no_deviation\n"
-        "student15,false,false,not_evaluable,false,false,not_evaluable\n"
-        "\"student,99\",true,false,no_deviation,true,true,deviation\n";
+        "student01,true,true,deviation,true,false,no_deviation,"
+        "false,false,false,true,Historical naming-style deviation\n"
+        "student15,false,false,not_evaluable,false,false,not_evaluable,"
+        "false,false,false,false,\n"
+        "\"student,99\",true,false,no_deviation,true,true,deviation,"
+        "false,false,false,true,Historical commenting-style deviation\n";
 
     const bool findingsPassed =
         output.str() == expected;

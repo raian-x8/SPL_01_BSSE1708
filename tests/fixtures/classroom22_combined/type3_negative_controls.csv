@@ -1,0 +1,5 @@
+case_id,reference_file,reference_function,modified_file,modified_function,transformation,expected_class
+T3-N01,student01/assignment1.cpp,computeGcdValue,student03/assignment1.cpp,computeGcdValue,descending_divisor_search,Not-Type-3
+T3-N02,student01/assignment1.cpp,isNumericPalindrome,student03/assignment1.cpp,isNumericPalindrome,outer_digit_comparison,Not-Type-3
+T3-N03,student04/assignment2.cpp,findSortedPosition,student06/assignment2.cpp,findSortedPosition,binary_lifting_search,Not-Type-3
+T3-N04,student03/assignment3.cpp,boundedFibonacci,student07/assignment3.cpp,boundedFibonacci,array_based_dynamic_programming,Not-Type-3

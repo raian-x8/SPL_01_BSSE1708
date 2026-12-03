@@ -33,7 +33,17 @@ int main()
         "total_tokens,30995\n"
         "recognized_function_bodies,242\n"
         "type1_candidate_pairs,10\n"
-        "type2_only_candidate_pairs,10\n";
+        "type2_only_candidate_pairs,10\n"
+        "type3_only_candidate_pairs,0\n"
+        "total_candidate_pairs,20\n"
+        "students_requiring_human_review,0\n"
+        "type3_analysis_performed,false\n"
+        "type3_normalization,\n"
+        "type3_minimum_body_tokens,\n"
+        "type3_k_gram_size,\n"
+        "type3_minimum_lcs_similarity,\n"
+        "type3_minimum_jaccard_similarity,\n"
+        "type3_edit_similarity_role,\n";
 
     const bool overviewPassed =
         output.str() == expected;

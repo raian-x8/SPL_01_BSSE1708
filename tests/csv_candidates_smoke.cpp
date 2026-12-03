@@ -24,11 +24,13 @@ int main()
 
     const std::string expected =
         "type,student_a,assignment_a,path_a,start_line_a,end_line_a,"
-        "student_b,assignment_b,path_b,start_line_b,end_line_b\n"
+        "student_b,assignment_b,path_b,start_line_b,end_line_b,"
+        "token_count_a,token_count_b,"
+        "lcs_similarity,edit_similarity,jaccard_similarity\n"
         "Type-1,student01,assignment3.cpp,student01/assignment3.cpp,4,29,"
-        "student17,assignment3.cpp,student17/assignment3.cpp,4,29\n"
+        "student17,assignment3.cpp,student17/assignment3.cpp,4,29,,,,,\n"
         "Type-2-only,student05,assignment3.cpp,student05/assignment3.cpp,34,64,"
-        "student12,assignment3.cpp,student12/assignment3.cpp,32,62\n";
+        "student12,assignment3.cpp,student12/assignment3.cpp,32,62,,,,,\n";
 
     const bool candidatesPassed =
         output.str() == expected;
@@ -40,7 +42,9 @@ int main()
 
     const std::string header =
         "type,student_a,assignment_a,path_a,start_line_a,end_line_a,"
-        "student_b,assignment_b,path_b,start_line_b,end_line_b\n";
+        "student_b,assignment_b,path_b,start_line_b,end_line_b,"
+        "token_count_a,token_count_b,"
+        "lcs_similarity,edit_similarity,jaccard_similarity\n";
 
     const bool emptyPassed =
         emptyOutput.str() == header;

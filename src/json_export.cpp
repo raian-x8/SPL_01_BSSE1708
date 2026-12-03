@@ -1,6 +1,36 @@
 #include "json_export.hpp"
 
 #include <filesystem>
+#include <iomanip>
+#include <sstream>
+#include <locale>
+#include <cmath>
+#include <set>
+#include <vector>
+
+namespace
+{
+    // Format a valid similarity ratio as a JSON number.
+    std::string formatJsonScore(double value)
+    {
+        if (!std::isfinite(value) ||
+            value < 0.0 ||
+            value > 1.0)
+        {
+            return "null";
+        }
+
+        std::ostringstream output;
+
+        output.imbue(std::locale::classic());
+
+        output << std::fixed
+               << std::setprecision(6)
+               << value;
+
+        return output.str();
+    }
+}
 
 void writeJsonString(
     std::ostream &output,
@@ -103,13 +133,90 @@ void writeJsonSummary(
     output << "    \"type2_only_candidate_pairs\": "
            << report.aggregate.type2OnlyCandidateCount << ",\n";
 
+    output << "    \"type3_only_candidate_pairs\": "
+           << report.aggregate.type3OnlyCandidateCount
+           << ",\n";
+
     output << "    \"total_candidate_pairs\": "
            << (report.aggregate.type1CandidateCount +
-               report.aggregate.type2OnlyCandidateCount)
+               report.aggregate.type2OnlyCandidateCount +
+               report.aggregate.type3OnlyCandidateCount)
+           << ",\n";
+
+    output << "    \"type3_analysis_performed\": "
+           << (report.type3Config.has_value()
+                   ? "true"
+                   : "false")
+           << ",\n";
+
+    output << "    \"type3_configuration\": ";
+
+    if (report.type3Config.has_value())
+    {
+        const Type3Config &config =
+            *report.type3Config;
+
+        output << "{\n";
+
+        output << "      \"normalization\": ";
+
+        writeJsonString(
+            output,
+            type3NormalizationLabel(
+                config.normalizationMode));
+
+        output << ",\n";
+
+        output << "      \"minimum_body_tokens\": "
+               << config.minimumBodyTokens
+               << ",\n";
+
+        output << "      \"k_gram_size\": "
+               << config.kGramSize
+               << ",\n";
+
+        output << "      \"minimum_lcs_similarity\": "
+               << formatJsonScore(
+                      config.minimumLcsSimilarity)
+               << ",\n";
+
+        output << "      \"minimum_jaccard_similarity\": "
+               << formatJsonScore(
+                      config.minimumJaccardSimilarity)
+               << ",\n";
+
+        output << "      \"acceptance_rule\": ";
+
+        writeJsonString(
+            output,
+            "lcs_and_jaccard");
+
+        output << ",\n";
+
+        output << "      \"edit_similarity_role\": ";
+
+        writeJsonString(
+            output,
+            "supporting_evidence_only");
+
+        output << "\n    }\n";
+    }
+    else
+    {
+        output << "null\n";
+    }
+
+    // Close the clone_detection object.
+    output << "  },\n";
+
+    const HumanReviewIndicators indicators =
+        collectHumanReviewIndicators(report);
+
+    output << "  \"students_requiring_human_review\": "
+           << indicators.size()
            << '\n';
 
-    output << "  }\n";
-
+    // Close the summary object.
     output << "}";
 }
 
@@ -192,9 +299,7 @@ void writeJsonCloneCandidates(
 
         writeJsonString(
             output,
-            candidate.kind == CloneCandidateKind::Type1
-                ? "Type-1"
-                : "Type-2-only");
+            cloneCandidateKindLabel(candidate.kind));
 
         output << ",\n";
 
@@ -216,6 +321,48 @@ void writeJsonCloneCandidates(
             candidate.secondStartLine,
             candidate.secondEndLine);
 
+        output << ",\n";
+
+        output << "    \"similarity_evidence\": ";
+
+        if (candidate.kind == CloneCandidateKind::Type3Only &&
+            candidate.type3Evidence.has_value())
+        {
+            const Type3SimilarityEvidence &evidence =
+                *candidate.type3Evidence;
+
+            output << "{\n";
+
+            output << "      \"token_count_a\": "
+                   << evidence.firstTokenCount
+                   << ",\n";
+
+            output << "      \"token_count_b\": "
+                   << evidence.secondTokenCount
+                   << ",\n";
+
+            output << "      \"lcs_similarity\": "
+                   << formatJsonScore(
+                          evidence.lcsSimilarity)
+                   << ",\n";
+
+            output << "      \"edit_similarity\": "
+                   << formatJsonScore(
+                          evidence.editSimilarity)
+                   << ",\n";
+
+            output << "      \"jaccard_similarity\": "
+                   << formatJsonScore(
+                          evidence.jaccardSimilarity)
+                   << '\n';
+
+            output << "    }";
+        }
+        else
+        {
+            output << "null";
+        }
+
         output << "\n  }";
     }
 
@@ -235,26 +382,102 @@ namespace
 
         return deviation ? "deviation" : "no_deviation";
     }
+
+    void writeJsonReasonArray(
+        std::ostream &output,
+        const std::set<std::string> &reasons)
+    {
+        output << '[';
+
+        bool firstReason = true;
+
+        for (const std::string &reason : reasons)
+        {
+            if (!firstReason)
+            {
+                output << ", ";
+            }
+
+            firstReason = false;
+
+            writeJsonString(output, reason);
+        }
+
+        output << ']';
+    }
+
 }
 
 void writeJsonStudentFindings(
     std::ostream &output,
     const AnalysisReport &report)
 {
-    if (report.studentFindings.empty())
+    // Use the same student-wise evidence as the CSV report.
+    const HumanReviewIndicators indicators =
+        collectHumanReviewIndicators(report);
+
+    std::vector<StudentStyleFinding> findings =
+        report.studentFindings;
+
+    std::set<std::string> knownStudents;
+
+    for (const StudentStyleFinding &finding : findings)
+    {
+        knownStudents.insert(finding.studentId);
+    }
+
+    // Include students with clone evidence even if
+    // historical style findings are unavailable.
+    for (const auto &student : indicators)
+    {
+        if (knownStudents.insert(student.first).second)
+        {
+            findings.push_back(
+                StudentStyleFinding{
+                    student.first,
+                    false,
+                    false,
+                    false,
+                    false});
+        }
+    }
+
+    if (findings.empty())
     {
         output << "[]";
         return;
     }
 
+    const std::set<std::string> emptyReasons;
+
     output << "[\n";
 
     for (std::size_t i = 0;
-         i < report.studentFindings.size();
+         i < findings.size();
          ++i)
     {
         const StudentStyleFinding &finding =
-            report.studentFindings[i];
+            findings[i];
+
+        const auto review =
+            indicators.find(finding.studentId);
+
+        const std::set<std::string> &reasons =
+            review == indicators.end()
+                ? emptyReasons
+                : review->second;
+
+        const bool type1Involved =
+            reasons.count(
+                "Type-1 body-level candidate") != 0;
+
+        const bool type2Involved =
+            reasons.count(
+                "Type-2-only body-level candidate") != 0;
+
+        const bool type3Involved =
+            reasons.count(
+                "Type-3-only body-level candidate") != 0;
 
         if (i != 0)
         {
@@ -305,9 +528,33 @@ void writeJsonStudentFindings(
                 finding.commentingEvaluated,
                 finding.commentingDeviation));
 
-        output << "\n    }\n";
+        output << "\n    },\n";
 
-        output << "  }";
+        output << "    \"clone_involvement\": {\n";
+
+        output << "      \"type1_involved\": "
+               << (type1Involved ? "true" : "false")
+               << ",\n";
+
+        output << "      \"type2_only_involved\": "
+               << (type2Involved ? "true" : "false")
+               << ",\n";
+
+        output << "      \"type3_only_involved\": "
+               << (type3Involved ? "true" : "false")
+               << '\n';
+
+        output << "    },\n";
+
+        output << "    \"human_review_required\": "
+               << (!reasons.empty() ? "true" : "false")
+               << ",\n";
+
+        output << "    \"review_reasons\": ";
+
+        writeJsonReasonArray(output, reasons);
+
+        output << "\n  }";
     }
 
     output << "\n]";
@@ -321,7 +568,7 @@ void writeAnalysisReportJson(
 
     output << "  \"tool\": {\n";
     output << "    \"name\": \"CloneScope\",\n";
-    output << "    \"format_version\": 1\n";
+    output << "    \"format_version\": 2\n";
     output << "  },\n";
 
     output << "  \"summary\": ";
