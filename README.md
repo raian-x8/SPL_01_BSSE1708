@@ -9,6 +9,316 @@
 **Language:** C++17
 **Development environment:** Windows, VS Code, PowerShell, Git and GitHub
 
+## Current Project Overview - Phase 6
+
+**Development status: 4 December 2026**
+
+CloneScope is an explainable, rule-based C++17 code clone analysis
+and statistical stylometric analysis prototype designed to assist
+instructors in reviewing student programming submissions.
+
+A single classroom input directory is analyzed through one integrated
+pipeline. Submissions do not need to be separated by clone category.
+
+### Implemented capabilities
+
+- Recursive and non-recursive C/C++ source discovery.
+- Comment removal and source-position-preserving tokenization.
+- Heuristic function-body recognition.
+- Type-1 exact body-token candidate detection.
+- Restricted Type-2-only detection using consistent one-to-one
+  identifier renaming.
+- Restricted Type-3-only near-miss body candidate detection.
+- Source-code, identifier-style and commenting-style statistics.
+- Historical student naming and commenting deviation analysis.
+- Student-wise human-review indicators.
+- Combined console, CSV and JSON evidence reports.
+
+Restricted Type-4 candidate screening remains future work.
+
+**CloneScope does not determine plagiarism.**
+Reported similarities and coding-style deviations are evidence for
+human interpretation, not accusations or automatic judgments.
+
+## Current Development Status
+
+| Feature | Status |
+| --- | --- |
+| Source processing and body recognition | Implemented |
+| Type-1 and Type-2-only detection | Implemented and regression-tested |
+| Configurable token normalization | Implemented |
+| LCS similarity | Implemented and tested |
+| Levenshtein edit similarity | Implemented and tested |
+| K-gram Jaccard similarity | Implemented and tested |
+| Type-3-only detection | Implemented and integrated |
+| Historical stylometry | Implemented and regression-tested |
+| Console, CSV and JSON reporting | Integrated for all three clone categories |
+| Combined classroom demonstration | Verified on 22 synthetic students |
+| Full smoke-test regression | 37/37 programs passed |
+| Application integration | 13/13 assertions passed |
+| External JSON parsing | 4/4 scenarios passed |
+| Restricted Type-4 detection | Future work |
+
+Phase 6 implementation and testing were completed on
+`feat/type3-clone-detection`. The latest verified fixture commit
+before this documentation update is `f9f6131`.
+
+This status records the tested feature-branch implementation.
+It does not assert that the branch has already been merged.
+
+## Current System Architecture
+
+```mermaid
+flowchart TD
+    A["Classroom C/C++ submissions"] --> B["File discovery"]
+    B --> C["Preprocessing and tokenization"]
+    C --> D["Function-body recognition"]
+    D --> E["Type-1 comparison"]
+    E --> F["Type-2 comparison for non-Type-1 pairs"]
+    F --> G["Type-3 comparison for remaining body pairs"]
+    G --> H["Clone evidence"]
+    C --> I["Source and style statistics"]
+    I --> J["Historical student analysis"]
+    H --> K["AnalysisReport"]
+    I --> K
+    J --> K
+    K --> L["Combined console report"]
+    K --> M["CSV and JSON serialization"]
+    M --> N["Four report files"]
+    L --> O["Instructor review"]
+    N --> O
+```
+
+Clone classifications are mutually exclusive for an individual
+function-body pair. A source file may participate in multiple
+relationships involving different bodies.
+
+Student histories are grouped by student identity. Clone comparison
+still examines all unordered pairs of distinct discovered source files.
+
+## Phase 6 Source Modules
+
+| Module | Responsibility |
+| --- | --- |
+| `token_normalization.hpp/.cpp` | Raw, placeholder and canonical identifier normalization |
+| `sequence_similarity.hpp/.cpp` | LCS, Levenshtein edit distance and K-gram Jaccard similarity |
+| `type3_clone.hpp/.cpp` | Type-3 configuration, validation and body-pair matching |
+| `clone_summary.hpp/.cpp` | Candidate locations and optional Type-3 evidence |
+| `source_statistics.hpp/.cpp` | Aggregate candidate and source statistics |
+| `analysis_report.hpp/.cpp` | Combined findings and human-review indicators |
+| `csv_export.hpp/.cpp` | Type-3 candidate and configuration serialization |
+| `json_export.hpp/.cpp` | Structured JSON version 2 reporting |
+| `application.cpp` | Integration of all detection and reporting stages |
+
+The existing Type-1, Type-2 and stylometric modules remain part
+of the integrated application.
+
+## Production Type-3 Configuration
+
+| Parameter | Value |
+| --- | --- |
+| Normalization | Identifier Placeholder |
+| Minimum body length | 20 tokens per body |
+| K-gram length | 4 |
+| Minimum LCS similarity | 0.80 |
+| Minimum Jaccard similarity | 0.55 |
+| Acceptance rule | LCS AND Jaccard |
+| Edit similarity | Supporting evidence only |
+
+The matcher excludes earlier clone categories before evaluating
+near-miss similarity.
+
+The thresholds are empirically selected heuristic parameters,
+not probabilities that plagiarism occurred.
+
+See [Phase 6 Technical Documentation](docs/phase6-type3.md)
+for the algorithms, configuration experiments, implementation
+details and measured limitations.
+
+## Build and Run - Current Combined Demonstration
+
+Execute from the repository root using Windows PowerShell
+and a C++17-compatible g++ compiler.
+
+```powershell
+$sourceFiles = Get-ChildItem .\src -File -Filter *.cpp |
+    Select-Object -ExpandProperty FullName
+
+g++ -std=c++17 -Wall -Wextra -pedantic $sourceFiles -o .\clonescope.exe
+
+$LASTEXITCODE
+```
+
+Run the application:
+
+```powershell
+.\clonescope.exe
+```
+
+Use the following input path and enable recursive scanning:
+
+```text
+.\tests\fixtures\classroom22_combined
+y
+```
+
+Alternatively, run the complete analysis and save the terminal output:
+
+```powershell
+New-Item .\clonescope_reports -ItemType Directory -Force | Out-Null
+
+@(".\tests\fixtures\classroom22_combined", "y") |
+    .\clonescope.exe |
+    Tee-Object -FilePath .\clonescope_reports\combined_classroom_demo.log
+
+$LASTEXITCODE
+```
+
+A successful run prints the output directory containing the
+four generated report files.
+
+## Classroom Dataset Organization
+
+| Dataset | Purpose |
+| --- | --- |
+| `tests/fixtures/classroom22_combined` | Primary combined classroom demonstration |
+| `tests/fixtures/cohort22` | Preserved original classroom regression fixture |
+| `tests/fixtures/type3/application_four` | Small controlled application integration test |
+
+The primary classroom dataset contains 22 synthetic student
+folders with three C++ assignments each.
+
+Type-1, Type-2, Type-3 and stylometric scenarios coexist within
+the same dataset.
+
+The experimental metadata describes authored relationships and
+expected outcomes. CloneScope does not use that metadata to
+decide which candidates to report.
+
+## Verified Combined Classroom Results
+
+The following measurements were obtained using the production
+Type-3 configuration.
+
+| Measurement | Observed value |
+| --- | ---: |
+| Student folders | 22 |
+| Source files | 66 |
+| Compared source-file pairs | 2145 |
+| Total source lines | 7005 |
+| Blank source lines | 269 |
+| Tokens | 31049 |
+| Recognized function bodies | 242 |
+| Type-1 candidates | 10 |
+| Type-2-only candidates | 10 |
+| Type-3-only candidates | 1687 |
+| Total body-level candidates | 1707 |
+| Naming-style deviations | 3 |
+| Commenting-style deviations | 3 |
+| Naming histories evaluable | 21/22 |
+| Commenting histories evaluable | 19/22 |
+| Students with human-review indicators | 22 |
+
+The recorded enhanced classroom execution took approximately
+25.54 seconds on the development machine.
+
+Renaming the enhanced fixture to `classroom22_combined`
+produced byte-identical contents for all four standard reports.
+
+### Controlled Type-3 Evaluation
+
+Eight explicitly labeled function-body comparisons were evaluated.
+
+| Measurement | Value |
+| --- | ---: |
+| True positives | 3 |
+| True negatives | 4 |
+| False positives | 0 |
+| False negatives | 1 |
+| Precision | 100% |
+| Recall | 75% |
+| Accuracy | 87.5% |
+| F1-score | 85.71% |
+| Specificity | 100% |
+
+These metrics apply only to the eight labeled synthetic comparisons.
+They do not measure overall classroom plagiarism-detection accuracy.
+
+## Generated Instructor Evidence
+
+Each successful directory analysis produces a unique report directory.
+
+| File | Contents |
+| --- | --- |
+| `analysis_overview.csv` | Dataset statistics, candidate counts and Type-3 configuration |
+| `clone_candidates.csv` | Candidate categories, source locations and Type-3 similarities |
+| `student_findings.csv` | Student histories, clone involvement and review reasons |
+| `analysis_report.json` | Complete structured analysis report |
+
+JSON report format version 2 includes the Type-3 configuration
+and optional similarity evidence.
+
+Earlier clone types have null similarity evidence in JSON and
+empty Type-3 similarity fields in CSV.
+
+Generated reports are excluded from Git.
+
+## Verified Regression Testing
+
+| Verification | Result |
+| --- | --- |
+| Reusable production module compilation | 22/22 PASS |
+| Smoke-test programs | 37/37 PASS |
+| Standalone similarity experiments | 2/2 PASS |
+| Previously recorded experiment CSV rows reproduced | 51/51 |
+| Complete application compilation | PASS |
+| Controlled application integration assertions | 13/13 PASS |
+| External JSON parser scenarios | 4/4 PASS |
+
+The complete module regression and application rebuild took
+approximately 74.86 seconds on the development machine.
+
+These checks were executed locally. They are not GitHub CI results.
+
+## Current Limitations and Responsible Interpretation
+
+- The tokenizer and body recognizer are heuristic, not a full parser.
+- Type-3 comparison is limited to supported recognized function bodies.
+- Identifier placeholder normalization loses identifier identity relationships.
+- Common assignment templates may produce many genuine structural
+  similarities without proving copying.
+- The combined classroom produced 1687 Type-3 candidates and review
+  indicators for all 22 students, creating a substantial review workload.
+- One controlled mixed-modification positive case was missed because
+  its four-gram Jaccard score was below the selected threshold.
+- The labeled datasets are small and synthetic.
+- Historical stylometric analysis is not authorship verification.
+- Changes to synthetic history made two additional commenting histories
+  non-evaluable in the combined classroom.
+- Exhaustive body comparisons have not been benchmarked for large-scale
+  production deployment.
+- Restricted Type-4 analysis remains unimplemented.
+
+All findings must be interpreted by an instructor.
+
+## Technical Documentation
+
+- [Phase 6 - Type-3 Detection and Evaluation](docs/phase6-type3.md)
+- [Phase 2 - Function and Block Representation](docs/phase2-function-block.md)
+
+Earlier technical learning manuals, architecture descriptions,
+experiments and midterm preparation materials are preserved below.
+
+---
+
+## Historical Development Archive - Phases 1-5
+
+> The following original README content is preserved for historical
+> and educational purposes. Its implementation status, example reports,
+> test counts and future-work statements describe earlier milestones.
+> For the current application, use the Phase 6 overview above.
+
+
 ## Project Overview
 
 CloneScope is a rule-based C++17 application being developed to identify and explain code-similarity candidates in student programming submissions. It currently analyzes supported C/C++ function bodies and reports:
